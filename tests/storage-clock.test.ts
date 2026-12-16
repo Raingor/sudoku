@@ -1,11 +1,36 @@
 import { describe, it, expect } from 'vitest';
 import { BASE_PUZZLES } from '../src/puzzles';
 import { createGame, edit } from '../src/engine';
-import { emptySave, load, parseSave, persist, recordBest, STORAGE_KEY, type Save } from '../src/storage';
+import { emptySave, load, parseSave, persist, recordBest, recordCompletion, STORAGE_KEY, type Save } from '../src/storage';
 import { Clock, formatTime, MAX_ELAPSED } from '../src/clock';
 const fixture = (): Save => ({ ...emptySave(), current: { game: edit(createGame(BASE_PUZZLES[0]), 0, 2, true), elapsedMs: 45000, selected: 0, noteMode: true } });
 
 describe('versioned storage and hostile fields', () => {
+  it('restores every expanded library entry with progress', () => {
+    for (const puzzle of BASE_PUZZLES) {
+      const save = fixture();
+      save.current!.game = createGame(puzzle);
+      expect(parseSave(JSON.stringify(save)).current?.game.puzzle.id).toBe(puzzle.id);
+    }
+  });
+  it('counts completion by difficulty, preserving old saves and avoiding reload duplication', () => {
+    let save = fixture();
+    const game = createGame(BASE_PUZZLES[0]); game.board = [...game.puzzle.solution];
+    expect(recordCompletion(save, save.current!.game, 2000)).toBe(save);
+    save = recordCompletion(save, game, 2000);
+    expect(save.completed).toEqual({ easy: 1 });
+    save.current!.game = game;
+    const restored = parseSave(JSON.stringify(save));
+    expect(recordCompletion(restored, restored.current!.game, 3000)).toBe(restored);
+    expect(restored.completed).toEqual({ easy: 1 });
+    expect(restored.best.easy).toBe(2000);
+  });
+  it('drops invalid completion totals without dropping valid current progress', () => {
+    const save = fixture(); save.completed = { easy: 3, medium: -2, hard: 1.5 };
+    const restored = parseSave(JSON.stringify(save));
+    expect(restored.completed).toEqual({ easy: 3 });
+    expect(restored.current).toEqual(save.current);
+  });
   it('has the required isolated key', () => expect(STORAGE_KEY).toBe(['puzzle','sudoku','v1'].join('-')));
   it('roundtrips complete supported progress with notes and undo', () => {
     const save = fixture(); expect(parseSave(JSON.stringify(save))).toEqual(save);

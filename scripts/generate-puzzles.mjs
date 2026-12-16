@@ -31,7 +31,7 @@ function countSolutions(input) {
   visit(); return count;
 }
 for (const [difficulty, target] of [['easy',43], ['medium',34], ['hard',25]]) {
-  for (let variant = 1; variant <= 2; variant++) {
+  for (let variant = 1; variant <= 6; variant++) {
     const digits = shuffled([1,2,3,4,5,6,7,8,9]);
     const rows = shuffled([0,1,2]).flatMap(b => shuffled([0,1,2]).map(r => b * 3 + r));
     const cols = shuffled([0,1,2]).flatMap(b => shuffled([0,1,2]).map(c => b * 3 + c));

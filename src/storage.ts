@@ -4,7 +4,7 @@ import { MAX_ELAPSED } from './clock';
 export const STORAGE_KEY = 'puzzle-sudoku-v1';
 export type Records = Record<Difficulty, number | null>;
 export interface Current { game: Game; elapsedMs: number; selected: number; noteMode: boolean }
-export interface Save { version: 1; best: Records; current: Current | null }
+export interface Save { version: 1; best: Records; current: Current | null; completed?: Partial<Record<Difficulty, number>> }
 export interface StorageLike { getItem(key: string): string | null; setItem(key: string, value: string): void }
 export const emptySave = (): Save => ({ version: 1, best: { easy: null, medium: null, hard: null }, current: null });
 const object = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -34,7 +34,12 @@ export function parseSave(text: string | null): Save {
     if (!object(value) || value.version !== 1 || !object(value.best)) return emptySave();
     const best = value.best;
     if (!DIFFICULTIES.every(d => best[d] === null || time(best[d]))) return emptySave();
-    return { version: 1, best: best as Records, current: validCurrent(value.current) ? value.current : null };
+    const completed: Partial<Record<Difficulty, number>> = {};
+    if (object(value.completed)) for (const difficulty of DIFFICULTIES) {
+      const count = value.completed[difficulty];
+      if (integer(count, 0, Number.MAX_SAFE_INTEGER)) completed[difficulty] = count;
+    }
+    return { version: 1, best: best as Records, current: validCurrent(value.current) ? value.current : null, ...(Object.keys(completed).length ? { completed } : {}) };
   } catch { return emptySave(); }
 }
 export function load(storage: StorageLike): { save: Save; available: boolean } {
@@ -49,4 +54,13 @@ export function recordBest(best: Records, difficulty: Difficulty, elapsedMs: num
   const previous = best[difficulty];
   const time = Math.floor(elapsedMs);
   return { ...best, [difficulty]: previous === null ? time : Math.min(previous, time) };
+}
+export function recordCompletion(save: Save, game: Game, elapsedMs: number): Save {
+  if (!isComplete(game.board) || (save.current && isComplete(save.current.game.board))) return save;
+  const difficulty = game.puzzle.difficulty;
+  return {
+    ...save,
+    best: recordBest(save.best, difficulty, elapsedMs),
+    completed: { ...save.completed, [difficulty]: Math.min(Number.MAX_SAFE_INTEGER, (save.completed?.[difficulty] ?? 0) + 1) },
+  };
 }

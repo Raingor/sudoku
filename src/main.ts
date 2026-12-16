@@ -5,7 +5,7 @@ import { mountCharacters } from './characters';
 import { createGame, edit, undo, conflicts, isComplete, peers, filledCount, type Game } from './engine';
 import { DIFFICULTIES, LABELS, newPuzzle, type Difficulty } from './puzzles';
 import { Clock, formatTime } from './clock';
-import { emptySave, load, persist, recordBest, type StorageLike } from './storage';
+import { emptySave, load, persist, recordCompletion, type StorageLike } from './storage';
 
 const icon = (name: string) => {
   const paths: Record<string, string> = {
@@ -105,7 +105,8 @@ function render(): void {
   $<HTMLButtonElement>('#undo').disabled = !game.history.length || complete;
   $<HTMLButtonElement>('#erase').disabled = complete || Boolean(game.puzzle.givens[selected]) || (!game.board[selected] && !game.notes[selected].length);
   $('#filled').textContent = `${filledCount(game)} / 81`;
-  const best = saved.best[game.puzzle.difficulty]; $('#best').textContent = best === null ? '—' : formatTime(best);
+  const difficulty = game.puzzle.difficulty;
+  const best = saved.best[difficulty]; $('#best').textContent = `${best === null ? '—' : formatTime(best)} · 已完成 ${saved.completed?.[difficulty] ?? 0} 局`;
   document.querySelectorAll<HTMLButtonElement>('[data-digit]').forEach(button => {
     const n = Number(button.dataset.digit), remaining = Math.max(0, 9 - game.board.filter(x => x === n).length);
     button.disabled = complete || Boolean(game.puzzle.givens[selected]);
@@ -123,7 +124,7 @@ function apply(next: Game): void {
   if (next === game) { if (game.puzzle.givens[selected]) say('题目固定数字，不可修改。'); return; }
   game = next;
   if (isComplete(game.board)) {
-    clock.pause(); saved.best = recordBest(saved.best, game.puzzle.difficulty, clock.elapsed());
+    clock.pause(); saved = recordCompletion(saved, game, clock.elapsed());
     render(); save(); showWin();
   } else {
     render(); save();
@@ -153,7 +154,7 @@ function confirm(title: string, description: string, action: () => void): void {
 }
 $('#help').addEventListener('click', () => {
   confirmAction = null;
-  showDialog('HOW TO PLAY', '九个数字，恰好各一次。', `<div class="rules"><p>在空格中填入 1–9，让每行、每列和每个 3×3 宫内的数字都不重复。全部填满且符合规则，才算完成。</p><p>深色数字为题目固定格，不可修改。同行、同列或同宫重复时，冲突格会出现 <strong>!</strong>，这不是答案校对：没有冲突也未必正确。</p><p><strong>笔记</strong>记录候选数字，重复输入可移除；候选不会自动消除。擦除可清空当前格的数字或笔记；撤销最多保留最近 200 次编辑。</p><p><strong>键盘</strong>：方向键选择，1–9 填写，N 切换笔记，Delete / Backspace / 0 擦除，Ctrl / ⌘ + Z 撤销。快捷键只在棋盘聚焦时生效。</p><p>计时在弹窗打开、页面隐藏及完成时暂停。进度与分档最佳仅存于此浏览器，清理浏览器数据会丢失。</p><p class="rules-small">三档为原创题库的策略分组，基础题各两道，经唯一解验证；空格数量并不严格代表推理难度。每次新题通过合法变换产生变化。</p></div>`, closeButton);
+  showDialog('HOW TO PLAY', '九个数字，恰好各一次。', `<div class="rules"><p>在空格中填入 1–9，让每行、每列和每个 3×3 宫内的数字都不重复。全部填满且符合规则，才算完成。</p><p>深色数字为题目固定格，不可修改。同行、同列或同宫重复时，冲突格会出现 <strong>!</strong>，这不是答案校对：没有冲突也未必正确。</p><p><strong>笔记</strong>记录候选数字，重复输入可移除；候选不会自动消除。擦除可清空当前格的数字或笔记；撤销最多保留最近 200 次编辑。</p><p><strong>键盘</strong>：方向键选择，1–9 填写，N 切换笔记，Delete / Backspace / 0 擦除，Ctrl / ⌘ + Z 撤销。快捷键只在棋盘聚焦时生效。</p><p>计时在弹窗打开、页面隐藏及完成时暂停。进度与分档最佳仅存于此浏览器，清理浏览器数据会丢失。</p><p class="rules-small">三档为原创题库的策略分组，基础题各六道，经唯一解验证；空格数量并不严格代表推理难度。每次新题通过合法变换产生变化。完成数按本档通关局数累计（同题重玩也计入），历史存档从本次升级后开始计数。</p></div>`, closeButton);
 });
 $('#restart').addEventListener('click', () => confirm('同一道题，重新来过？', '本局填写、笔记与用时将清空。', () => start(game.puzzle.difficulty, true)));
 $('#new').addEventListener('click', () => confirm('翻到新的一页？', '将换一道题，当前进度不会保留。', () => start(game.puzzle.difficulty)));

@@ -26,8 +26,8 @@ describe('original puzzle library / independent solver', () => {
     const invalid = [...puzzle.givens]; invalid[0] = invalid[1] = 1;
     expect(solve(invalid).count).toBe(0);
   });
-  for (const difficulty of DIFFICULTIES) it(`${difficulty} has two original bases and deterministic injectable randomness`, () => {
-    expect(BASE_PUZZLES.filter(p => p.difficulty === difficulty)).toHaveLength(2);
+  for (const difficulty of DIFFICULTIES) it(`${difficulty} has six original bases and deterministic injectable randomness`, () => {
+    expect(BASE_PUZZLES.filter(p => p.difficulty === difficulty)).toHaveLength(6);
     expect(newPuzzle(difficulty, seeded(12))).toEqual(newPuzzle(difficulty, seeded(12)));
     expect(newPuzzle(difficulty, seeded(12)).difficulty).toBe(difficulty);
   });
