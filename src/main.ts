@@ -3,6 +3,7 @@ import './style.css';
 import './characters.css';
 import { mountCharacters } from './characters';
 import { createGame, edit, undo, conflicts, isComplete, peers, filledCount, type Game } from './engine';
+import { awardGamePoints, mountPointsPanel } from './points';
 import { DIFFICULTIES, LABELS, newPuzzle, type Difficulty } from './puzzles';
 import { Clock, formatTime } from './clock';
 import { emptySave, load, persist, recordCompletion, type StorageLike } from './storage';
@@ -54,6 +55,7 @@ app.innerHTML = `
   <footer><span>方寸之间，自有天地。</span><span>原创题库 · 离线可玩 · 自动续局</span></footer>
   <dialog id="modal" aria-labelledby="dialog-title"><div class="dialog-inner"><p class="eyebrow" id="dialog-kicker"></p><h2 id="dialog-title"></h2><div id="dialog-body"></div><div id="dialog-actions"></div></div></dialog>
 `;
+mountPointsPanel('sudoku');
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 mountCharacters($('#character-companion'));
 const board = $('#board'), modal = $<HTMLDialogElement>('#modal'), difficultySelect = $<HTMLSelectElement>('#difficulty');
@@ -121,9 +123,11 @@ function select(index: number, focus = true): void {
   if (focus) focusCell();
 }
 function apply(next: Game): void {
+  if (isComplete(game.board)) return;
   if (next === game) { if (game.puzzle.givens[selected]) say('题目固定数字，不可修改。'); return; }
   game = next;
   if (isComplete(game.board)) {
+    awardGamePoints('sudoku', `${game.puzzle.difficulty}:${game.puzzle.id}:${Date.now()}`);
     clock.pause(); saved = recordCompletion(saved, game, clock.elapsed());
     render(); save(); showWin();
   } else {
